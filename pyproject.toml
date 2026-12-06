@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cg-python-backend"
+version = "0.1.0"
+description = "Transactional match result ingestion and player history"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "alembic>=1.14,<2", "asyncpg>=0.30,<1", "fastapi>=0.115,<1",
+    "grpcio>=1.86,<2", "protobuf>=7.35.1,<8", "pydantic>=2.10,<3",
+    "SQLAlchemy>=2.0,<2.1", "uvicorn>=0.32,<1",
+    "PyJWT[crypto]>=2.10,<3", "pwdlib[argon2]>=0.2,<1",
+    "pydantic-settings>=2.7,<3", "websockets>=14,<18",
+]
+
+[project.optional-dependencies]
+dev = ["grpcio-tools==1.86.0", "pytest>=8,<10", "pytest-asyncio>=0.25,<2", "httpx>=0.28,<1", "ruff>=0.9,<1"]
+
+[project.scripts]
+cg-backend = "cg_backend.__main__:main"
+cg-backend-admin = "cg_backend.cli:main"
+cg-backend-game-server = "cg_backend.game_access.launcher:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--import-mode=importlib"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["postgres: integration tests requiring TEST_DATABASE_URL"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = ["src/cg_backend/v1/*_pb2*.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

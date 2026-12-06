@@ -1,0 +1,124 @@
+syntax = "proto3";
+
+package cg_backend.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Internal service. TLS + service authentication is mandatory outside local dev.
+// A user access token never grants permission to call this endpoint.
+service MatchResultsService {
+  // Commit all match facts and statistics before replying STORED. Retries reuse
+  // match_id. Identical semantic content returns ALREADY_STORED; conflicts fail
+  // with ALREADY_EXISTS and must not overwrite previously committed facts.
+  rpc SubmitResult(SubmitResultRequest) returns (SubmitResultResponse);
+}
+
+message SubmitResultRequest {
+  FinalResult result = 1;
+}
+
+message SubmitResultResponse {
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STORED = 1;
+    ALREADY_STORED = 2;
+  }
+  string match_id = 1;
+  Status status = 2;
+}
+
+message Participant {
+  enum Side {
+    SIDE_UNSPECIFIED = 0;
+    WHITE = 1;
+    BLACK = 2;
+  }
+  enum Outcome {
+    OUTCOME_UNSPECIFIED = 0;
+    WIN = 1;
+    LOSS = 2;
+    DRAW = 3;
+  }
+  string player_id = 1;
+  Side side = 2;
+  Outcome outcome = 3;
+}
+
+message ClockSettings {
+  uint64 initial_ms = 1;
+  uint64 increment_ms = 2;
+}
+
+message DraftAction {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    BAN = 1;
+    PICK = 2;
+  }
+  uint32 index = 1;
+  Participant.Side side = 2;
+  Kind kind = 3;
+  string hero_id = 4;
+  bool automatic = 5;
+  uint64 elapsed_ns = 6;
+}
+
+message Placement {
+  string hero_id = 1;
+  // Zero-based column/file and row/rank from White's side.
+  uint32 x = 2;
+  uint32 y = 3;
+}
+
+message Lineup {
+  Participant.Side side = 1;
+  repeated Placement heroes = 2;
+}
+
+message Draft {
+  enum Status {
+    DRAFT_STATUS_UNSPECIFIED = 0;
+    COMPLETE = 1;
+    UNAVAILABLE = 2;
+  }
+  Status status = 1;
+  // Required for UNAVAILABLE. Absence of history is not a known empty history.
+  optional string unavailable_reason = 2;
+  repeated DraftAction actions = 3;
+  repeated Lineup lineups = 4;
+}
+
+message FinalResult {
+  enum Mode {
+    MODE_UNSPECIFIED = 0;
+    MOBA = 1;
+  }
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    CHECKMATE = 1;
+    RESIGNATION = 2;
+    TIMEOUT = 3;
+    STALEMATE = 4;
+    INSUFFICIENT_MATERIAL = 5;
+    FIVEFOLD_REPETITION = 6;
+    SEVENTY_FIVE_MOVE_RULE = 7;
+    TIMEOUT_DRAW = 8;
+    RESIGNATION_DRAW = 9;
+  }
+  string match_id = 1;
+  uint32 schema_version = 2;
+  Mode mode = 3;
+  repeated Participant players = 4;
+  // Absent for draws. SIDE_UNSPECIFIED is invalid if explicitly present.
+  optional Participant.Side winner = 5;
+  Reason reason = 6;
+  // UTC instants: submicrosecond precision is rejected, matching PostgreSQL storage.
+  google.protobuf.Timestamp started_at = 7;
+  google.protobuf.Timestamp finished_at = 8;
+  ClockSettings clock = 9;
+  string rules_version = 10;
+  string catalog_version = 11;
+  // Opaque immutable balance revision. No balance registry exists in v1 backend.
+  string balance_version = 12;
+  Draft draft = 13;
+}

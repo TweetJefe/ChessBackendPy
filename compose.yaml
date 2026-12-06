@@ -1,0 +1,154 @@
+name: ${COMPOSE_PROJECT_NAME:-mobachess-local}
+
+x-application: &application
+  image: mobachess-backend:local
+  build: .
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: cg_backend
+      POSTGRES_USER: cg_backend
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [postgres_data:/var/lib/postgresql]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U cg_backend -d cg_backend]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    <<: *application
+    command: [python, -m, alembic, upgrade, head]
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+    secrets: [database_url]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  backend:
+    <<: *application
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      SERVICE_TOKEN_FILE: /run/secrets/service_token
+      AUTH_JWT_SECRET_FILE: /run/secrets/auth_jwt_secret
+      GRPC_BIND: 0.0.0.0:50051
+      HTTP_HOST: 0.0.0.0
+      GRPC_TLS_CERT: /run/secrets/backend.crt
+      GRPC_TLS_KEY: /run/secrets/backend.key
+      GAME_TICKET_PRIVATE_KEY: /run/secrets/game_ticket_private.pem
+      GAME_SERVER_URL: ${PUBLIC_GAME_SERVER_URL:-wss://localhost:${HTTPS_PORT:-8443}/ws}
+      GAME_SERVER_AUDIENCE: mobachess-local
+      GAME_TICKET_SECONDS: 45
+    secrets: [database_url, service_token, auth_jwt_secret, backend.crt, backend.key, game_ticket_private.pem]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  game:
+    <<: *application
+    command: [cg-backend-game-server]
+    environment:
+      GAME_SERVER_SOURCE: /game-source
+      GAME_DATA_DIRECTORY: /var/lib/mobachess-game
+      GAME_TICKET_PUBLIC_KEY: /run/secrets/game_ticket_public.pem
+      GAME_SERVER_AUDIENCE: mobachess-local
+      GAME_BEHIND_PROXY: "true"
+      MOBACHESS_HOST: 0.0.0.0
+      MOBACHESS_PORT: 8765
+      MOBACHESS_SECONDS: ${MATCH_SECONDS:-600}
+      MOBACHESS_BACKEND_TARGET: backend:50051
+      MOBACHESS_BACKEND_TOKEN_FILE: /run/secrets/service_token
+      MOBACHESS_BACKEND_CA_FILE: /run/secrets/ca.crt
+      MOBACHESS_BALANCE_VERSION: ${BALANCE_VERSION:-python-rules-local-v1}
+    secrets: [service_token, game_ticket_public.pem, ca.crt]
+    volumes:
+      - type: bind
+        source: ${GAME_SERVER_SOURCE:?Set GAME_SERVER_SOURCE to the read-only server project}
+        target: /game-source
+        read_only: true
+      - game_data:/var/lib/mobachess-game
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health/ready', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      backend: {condition: service_healthy}
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:${HTTPS_PORT:-8443}:443"]
+    volumes: [./deploy/Caddyfile:/etc/caddy/Caddyfile:ro]
+    secrets: [localhost.crt, localhost.key]
+    depends_on:
+      backend: {condition: service_healthy}
+      game: {condition: service_healthy}
+    restart: unless-stopped
+
+  monitor:
+    <<: *application
+    command: [python, deploy/monitor.py]
+    environment:
+      OUTBOX_DIRECTORY: /game-data/results
+    volumes: [game_data:/game-data:ro]
+    depends_on:
+      game: {condition: service_healthy}
+    restart: unless-stopped
+
+  tests:
+    <<: *application
+    profiles: [test]
+    working_dir: /workspace
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      TEST_GAME_SERVER_SOURCE: /game-source
+      PYTHONPATH: /tmp/test-deps:/workspace/src
+    secrets: [database_url]
+    volumes:
+      - ./src:/workspace/src:ro
+      - ./tests:/workspace/tests:ro
+      - ./migrations:/workspace/migrations:ro
+      - ./alembic.ini:/workspace/alembic.ini:ro
+      - ./pyproject.toml:/workspace/pyproject.toml:ro
+      - ${GAME_SERVER_SOURCE}:/game-source:ro
+    command:
+      - sh
+      - -c
+      - >-
+        pip install --no-cache-dir --target /tmp/test-deps pytest==9.2.0 pytest-asyncio==1.5.0 httpx==0.29.0 >/dev/null &&
+        python -c "import os,pathlib,pytest; os.environ['TEST_DATABASE_URL']=pathlib.Path(os.environ.pop('DATABASE_URL_FILE')).read_text().strip(); raise SystemExit(pytest.main(['-q','-p','no:cacheprovider','--basetemp=/tmp/pytest','--tb=short','tests']))"
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+volumes:
+  postgres_data:
+  game_data:
+
+secrets:
+  postgres_password: {file: ./.local/docker/secrets/postgres_password}
+  database_url: {file: ./.local/docker/secrets/database_url}
+  service_token: {file: ./.local/docker/secrets/service_token}
+  auth_jwt_secret: {file: ./.local/docker/secrets/auth_jwt_secret}
+  game_ticket_private.pem: {file: ./.local/docker/secrets/game_ticket_private.pem}
+  game_ticket_public.pem: {file: ./.local/docker/secrets/game_ticket_public.pem}
+  ca.crt: {file: ./.local/docker/secrets/ca.crt}
+  backend.crt: {file: ./.local/docker/secrets/backend.crt}
+  backend.key: {file: ./.local/docker/secrets/backend.key}
+  localhost.crt: {file: ./.local/docker/secrets/localhost.crt}
+  localhost.key: {file: ./.local/docker/secrets/localhost.key}

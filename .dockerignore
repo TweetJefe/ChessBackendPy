@@ -1,0 +1,12 @@
+.venv
+.git
+.idea
+.local
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.env
+*-manifest*.json
+*.egg-info
+tests
