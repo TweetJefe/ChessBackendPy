@@ -16,7 +16,7 @@ from cg_backend.config import Settings, env_secret
 from cg_backend.game_access.configuration import optional_game_ticket_service
 from cg_backend.game_access.router import TicketResponse
 from cg_backend.game_access.tickets.issuer import GameTicketService
-from cg_backend.game_access.tickets.models import InvitedPlayer
+from cg_backend.game_access.tickets.models import InvitedPlayer, NamedPlayer
 from cg_backend.game_access.tickets.verifier import GameTicketVerifier
 from cg_backend.http.app import create_app
 from tests.support.auth import FakeAuth
@@ -77,6 +77,19 @@ def claims():
 
 def signed(keys, payload):
     return jwt.encode(payload, keys[0], algorithm="EdDSA")
+
+
+def test_signed_account_name_reaches_game_principal(keys):
+    ticket = service(keys, clock=lambda: NOW).issue(IDENTITY)
+    admission = GameTicketVerifier(keys[1], audience=AUDIENCE, clock=lambda: NOW)
+    assert admission.verify(ticket.ticket) == NamedPlayer(str(PLAYER), IDENTITY.username)
+
+
+@pytest.mark.parametrize("username", ["", "a" * 33, "<admin>", 42, "alice\n"])
+def test_invalid_signed_account_names_are_rejected(keys, username):
+    assert verifier(keys, clock=lambda: NOW).verify(
+        signed(keys, {**claims(), "username": username})
+    ) is None
 
 
 def test_issued_ticket_is_short_lived_scoped_and_verifies_without_network(keys, monkeypatch):
@@ -245,6 +258,47 @@ async def test_ticket_endpoint_uses_verified_identity_and_is_not_cacheable(api, 
     ).status_code == 200
 
 
+async def test_sandbox_ticket_uses_account_identity_and_disjoint_mode(api, keys):
+    client, auth, access = api
+    response = await client.post(
+        "/v1/game-access/sandbox/ticket",
+        json={},
+        headers={"Authorization": f"Bearer {access}"},
+    )
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Pragma"] == "no-cache"
+    body = response.json()
+    assert body["player_id"] == str(PLAYER)
+    assert body["server_url"] == TARGET + "/sandbox"
+    assert verifier(keys, mode="SANDBOX").verify(body["ticket"]) == str(PLAYER)
+    assert verifier(keys).verify(body["ticket"]) is None
+    normal = service(keys).issue(IDENTITY).ticket
+    assert verifier(keys, mode="SANDBOX").verify(normal) is None
+    assert auth.calls == 1
+
+
+async def test_sandbox_ticket_requires_active_account_and_forbids_overrides(api):
+    client, auth, access = api
+    path = "/v1/game-access/sandbox/ticket"
+    for token in (None, SERVICE_TOKEN, "alice-local", "invalid"):
+        headers = {} if token is None else {"Authorization": f"Bearer {token}"}
+        assert (await client.post(path, headers=headers)).status_code == 401
+    headers = {"Authorization": f"Bearer {access}"}
+    for body in ({"player_id": str(uuid4())}, {"server_url": "wss://other/ws"}, {"mode": "MOBA"}):
+        assert (await client.post(path, headers=headers, json=body)).status_code == 422
+    auth.revoked = True
+    assert (await client.post(path, headers=headers, json={})).status_code == 401
+
+
+def test_sandbox_ticket_cannot_contain_match_invitation(keys):
+    with pytest.raises(ValueError, match="invitation"):
+        service(keys).issue(IDENTITY, mode="SANDBOX", invite_id=uuid4())
+    private = {"invite_id": str(uuid4()), "peer_id": str(uuid4()), "join_until": NOW + 100}
+    token = signed(keys, {**claims(), **private, "mode": "SANDBOX"})
+    assert verifier(keys, clock=lambda: NOW, mode="SANDBOX").verify(token) is None
+
+
 async def test_ticket_endpoint_rejects_wrong_credentials_and_revoked_sessions(api, keys):
     client, auth, access = api
     game_ticket = service(keys).issue(IDENTITY).ticket
@@ -282,7 +336,7 @@ async def test_invite_ticket_contains_only_the_server_authorized_pair(keys):
         reply = await client.post(path, headers={"Authorization": f"Bearer {access}"})
     assert reply.status_code == 200 and reply.headers["Cache-Control"] == "no-store"
     assert verifier(keys).verify(reply.json()["ticket"]) == InvitedPlayer(
-        str(PLAYER), str(invite), str(peer), int(until.timestamp())
+        str(PLAYER), str(invite), str(peer), int(until.timestamp()), IDENTITY.username
     )
 
 

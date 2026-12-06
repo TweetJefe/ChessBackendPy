@@ -11,6 +11,28 @@ JWT = "signed-admission." + "x" * 600
 SCOPE = {"type": "websocket", "path": "/ws"}
 
 
+async def test_sandbox_bridge_only_substitutes_its_own_route():
+    signed = SignedVerifier()
+    admission = ConnectionTicketVerifier(signed, max_message_bytes=16384)
+
+    async def receive():
+        return authenticate(JWT)
+
+    async def app(scope, receive, send):
+        event = await receive()
+        token = json.loads(event["text"])["payload"]["ticket"]
+        if scope["path"] == "/ws/sandbox":
+            assert token != JWT
+            assert admission.verify(token) == "verified-player"
+        else:
+            assert token == JWT
+
+    secured = admission.wrap(app, websocket_path="/ws/sandbox")
+    await secured({**SCOPE, "path": "/ws/sandbox"}, receive, no_send)
+    await secured(SCOPE, receive, no_send)
+    assert signed.calls == [JWT]
+
+
 class SignedVerifier:
     def __init__(self):
         self.calls = []

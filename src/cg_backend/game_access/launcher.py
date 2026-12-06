@@ -121,7 +121,16 @@ def _configured_app() -> tuple[Any, Any]:
                 "WSS TLS is required unless behind an explicit TLS proxy or loopback dev"
             )
     admission = ConnectionTicketVerifier(verifier, max_message_bytes=settings.max_message_bytes)
-    app = create_app(settings, verifier=admission)
+    sandbox_verifier = GameTicketVerifier(
+        Path(public_key_name).read_bytes(),
+        audience=os.getenv("GAME_SERVER_AUDIENCE", "mobachess-local"),
+        max_ttl_seconds=int(os.getenv("GAME_TICKET_SECONDS", "45")),
+        mode="SANDBOX",
+    )
+    sandbox_admission = ConnectionTicketVerifier(
+        sandbox_verifier, max_message_bytes=settings.max_message_bytes
+    )
+    app = create_app(settings, verifier=admission, sandbox_verifier=sandbox_admission)
     lobby = InviteLobby(app.state.runtime, data / "invitations")
     native_lifespan = app.router.lifespan_context
 
@@ -134,7 +143,8 @@ def _configured_app() -> tuple[Any, Any]:
     app.router.lifespan_context = lifespan
     websocket = FastAPI()
     websocket.include_router(create_connection_router(lobby, settings, admission))
-    return admission.wrap(app, websocket_app=websocket), settings
+    secured = admission.wrap(app, websocket_app=websocket)
+    return sandbox_admission.wrap(secured, websocket_path="/ws/sandbox"), settings
 
 
 def factory() -> Any:

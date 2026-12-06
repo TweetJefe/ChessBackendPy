@@ -65,6 +65,27 @@ async def test_normalized_repeat_after_lost_reply_does_not_increment_stats(datab
     assert (await row_counts(database))["matches"] == 1
 
 
+async def test_repeated_draft_departure_records_loss_and_win_once_without_invented_draft(database):
+    payload = result().model_dump(mode="json")
+    payload["reason"] = "RESIGNATION"
+    payload["winner"] = "BLACK"
+    for participant in payload["players"]:
+        participant["outcome"] = "LOSS" if participant["side"] == "WHITE" else "WIN"
+    payload["draft"] = {
+        "status": "UNAVAILABLE",
+        "unavailable_reason": "Draft ended before completion: repeated voluntary departure",
+    }
+    penalty = FinalResult.model_validate(payload)
+    assert await database.recorder.submit(penalty) == "STORED"
+    assert await database.recorder.submit(penalty) == "ALREADY_STORED"
+    assert await database.history.details(PLAYER_A, penalty.match_id) == penalty.canonical_payload()
+    assert (await database.statistics.stats(PLAYER_A))["losses"] == 1
+    assert (await database.statistics.stats(PLAYER_A))["matches"] == 1
+    assert (await database.statistics.stats(PLAYER_B))["wins"] == 1
+    assert (await row_counts(database))["draft_actions"] == 0
+    assert (await row_counts(database))["draft_placements"] == 0
+
+
 async def test_conflicting_repeat_preserves_original_history(database):
     match = result()
     await database.recorder.submit(match)

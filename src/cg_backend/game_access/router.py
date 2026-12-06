@@ -26,6 +26,10 @@ class TicketResponse(BaseModel):
     player_id: UUID
 
 
+class SandboxTicketRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
 class InviteAuthorizer(Protocol):
     async def authorize_invite(
         self, account: AuthIdentity, invite_id: UUID
@@ -57,6 +61,19 @@ def create_game_access_router(
             )
         no_store(response)
         return service.issue(account)
+
+    @router.post("/sandbox/ticket", response_model=TicketResponse)
+    async def sandbox_ticket(
+        response: Response,
+        account: Annotated[AuthIdentity, Depends(identity)],
+        body: SandboxTicketRequest | None = None,
+    ):
+        if service is None:
+            raise HTTPException(
+                503, "Sandbox temporarily unavailable", headers={"Cache-Control": "no-store"}
+            )
+        no_store(response)
+        return service.issue(account, mode="SANDBOX")
 
     @router.post("/invites/{invite_id}/ticket", response_model=TicketResponse)
     async def invited_ticket(

@@ -47,7 +47,14 @@ class GameTicketService:
         invite_id: UUID | None = None,
         peer_id: UUID | None = None,
         join_until: datetime | None = None,
+        mode: str = "MOBA",
     ) -> GameTicket:
+        if mode not in {"MOBA", "SANDBOX"}:
+            raise ValueError("Unsupported game admission mode")
+        if mode == "SANDBOX" and any(
+            value is not None for value in (invite_id, peer_id, join_until)
+        ):
+            raise ValueError("Sandbox admission cannot contain a match invitation")
         now = int(self._clock())
         expires = now + self._ttl_seconds
         invitation = {}
@@ -64,8 +71,9 @@ class GameTicketService:
                 "iss": ISSUER,
                 "aud": self._audience,
                 "purpose": PURPOSE,
-                "mode": "MOBA",
+                "mode": mode,
                 "sub": str(identity.player_id),
+                "username": identity.username,
                 "sid": str(identity.session_id),
                 "jti": str(uuid4()),
                 "iat": now,
@@ -77,5 +85,8 @@ class GameTicketService:
             algorithm="EdDSA",
         )
         return GameTicket(
-            token, datetime.fromtimestamp(expires, UTC), self._server_url, identity.player_id
+            token,
+            datetime.fromtimestamp(expires, UTC),
+            self._server_url + ("/sandbox" if mode == "SANDBOX" else ""),
+            identity.player_id,
         )

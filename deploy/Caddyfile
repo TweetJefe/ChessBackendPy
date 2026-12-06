@@ -8,7 +8,7 @@ https://localhost, https://127.0.0.1 {
     request_body {
         max_size 1MB
     }
-    @websocket path /ws
+    @websocket path /ws /ws/sandbox
     handle @websocket {
         reverse_proxy game:8765
     }

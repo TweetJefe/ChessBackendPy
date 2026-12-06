@@ -16,6 +16,14 @@ class GameTicket:
 
 
 @dataclass(frozen=True, slots=True)
+class NamedPlayer:
+    """Account display name authenticated by the signed game ticket."""
+
+    player_id: str
+    username: str
+
+
+@dataclass(frozen=True, slots=True)
 class InvitedPlayer:
     """Verified principal for a single two-player lobby, compatible with the game protocol."""
 
@@ -23,6 +31,7 @@ class InvitedPlayer:
     invite_id: str
     peer_id: str
     join_until: int
+    username: str | None = None
 
 
 def validate_audience(audience: str) -> None:

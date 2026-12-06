@@ -45,20 +45,31 @@ class ConnectionTicketVerifier:
         state.handle = state.principal = None
         return principal
 
-    def wrap(self, app: Any, *, websocket_app: Any | None = None) -> Any:
-        return _AdmissionApp(app, self, websocket_app)
+    def wrap(
+        self, app: Any, *, websocket_app: Any | None = None, websocket_path: str = "/ws"
+    ) -> Any:
+        if websocket_path not in {"/ws", "/ws/sandbox"}:
+            raise ValueError("Unsupported admission WebSocket path")
+        return _AdmissionApp(app, self, websocket_app, websocket_path)
 
 
 class _AdmissionApp:
-    def __init__(self, app: Any, admission: ConnectionTicketVerifier, websocket_app: Any) -> None:
+    def __init__(
+        self,
+        app: Any,
+        admission: ConnectionTicketVerifier,
+        websocket_app: Any,
+        websocket_path: str,
+    ) -> None:
         self._app, self._admission = app, admission
         self._websocket_app = websocket_app if websocket_app is not None else app
+        self._websocket_path = websocket_path
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._app, name)
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "websocket" or scope.get("path") != "/ws":
+        if scope["type"] != "websocket" or scope.get("path") != self._websocket_path:
             await self._app(scope, receive, send)
             return
         admission = self._admission
