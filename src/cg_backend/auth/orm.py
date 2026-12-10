@@ -27,7 +27,7 @@ class AuthCredential(Base):
     )
     player_id: Mapped[UUID] = mapped_column(ForeignKey("players.player_id"), primary_key=True)
     username: Mapped[str] = mapped_column(String(32))
-    password_hash: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(Text)
     recovery_key_hash: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

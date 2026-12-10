@@ -54,6 +54,15 @@ def service(keys, **overrides):
     return GameTicketService(keys[0], audience=AUDIENCE, server_url=TARGET, **overrides)
 
 
+def test_ticket_cannot_outlive_the_authenticated_session(keys):
+    deadline = datetime.fromtimestamp(NOW + 5, UTC)
+    identity = replace(IDENTITY, auth_method="playtest", session_expires_at=deadline)
+    ticket = service(keys, clock=lambda: NOW).issue(identity)
+    assert ticket.expires_at == deadline
+    with pytest.raises(InvalidToken):
+        service(keys, clock=lambda: NOW + 5).issue(identity)
+
+
 def verifier(keys, **overrides):
     return GameTicketVerifier(
         keys[1], audience=AUDIENCE, principal_factory=lambda player: player, **overrides

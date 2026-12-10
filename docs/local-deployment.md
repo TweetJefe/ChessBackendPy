@@ -74,7 +74,10 @@ HTTP работает асинхронно, изменения UI приходя
 ## 3. Состав и запуск Compose
 
 Нужны Docker Desktop с Linux containers, Python 3.12 и JDK 21 для клиента.
-Сначала установить зависимости бэкенда по README. Пример для текущих путей:
+Сначала установить зависимости бэкенда по README. База данных всегда внешняя.
+До `init` сохраните её URL `postgresql+asyncpg://…` в
+`.local/docker/secrets/database_url` с ограниченными правами доступа.
+`init` не создаёт БД и не заменяет существующее подключение. Пример для текущих путей:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/local_compose.py init --server-source 'C:/Users/Aleksandr/PycharmProjects/ChessGameServerPy' --java-home 'C:/Users/Aleksandr/.jdks/ms-21.0.13.0.2'
@@ -92,21 +95,23 @@ desktop-linux использует правильный локальный engin
 
 | Сервис | Назначение |
 | --- | --- |
-| postgres | PostgreSQL 18 и постоянный volume |
-| migrate | Однократный Alembic upgrade перед стартом бэкенда |
 | backend | HTTP API и отдельный TLS gRPC listener |
 | game | Неизменённый сервер через внешний launcher и read-only bind mount |
 | proxy | Caddy, HTTPS/WSS на https://localhost:8443 |
 | monitor | Проверки готовности и счётчики доставки без вывода игровых фактов |
 
-Наружу опубликован только 127.0.0.1:8443. PostgreSQL, HTTP между контейнерами и
-внутренний gRPC не публикуются на хост. gRPC защищён TLS с проверкой локальной CA;
+В Compose нет PostgreSQL и контейнера миграций. Backend подключается к внешней БД.
+Стандартная команда его контейнера сначала выполняет `alembic upgrade head`,
+а затем запускает HTTP/gRPC. При ошибке миграции сервер не запускается.
+Игровой сервер, мониторинг и тестовый контейнер имеют собственные команды запуска
+и не выполняют миграции при старте.
+На хост опубликован только 127.0.0.1:8443; внутренние HTTP и gRPC не публикуются. gRPC защищён TLS с проверкой локальной CA;
 внешний HTTPS/WSS проверяет тот же локальный корень доверия.
 
 Init создаёт `.local/docker/compose.env` без секретов, отдельные случайные секреты
 и сертификаты в `.local/docker/secrets`, truststore для JVM в
 `.local/docker/client-truststore.p12`. Эти файлы игнорируются Git и Docker build.
-Повторный init не заменяет существующие ключи, пароль БД и сертификаты. Приватный
+Повторный init не заменяет существующие ключи, URL внешней БД и сертификаты. Приватный
 CA-ключ не монтируется в контейнеры. Compose передаёт секреты файлами /run/secrets,
 а не значениями в Dockerfile или environment.
 
@@ -126,17 +131,15 @@ PENDING/SENDING/CONFIRMED/BLOCKED/CORRUPT. Ошибки и блокировки 
 Токены, пароли и полные результаты не выводятся. Логи отдельных сервисов доступны
 той же командой logs backend/game/proxy. Docker healthchecks проверяют readiness.
 
-Резервная копия и проверка восстановления:
+Миграции выполняются автоматически внутри backend при его запуске. Для отдельного
+ручного применения схемы без запуска HTTP/gRPC можно выполнить:
 
-```powershell
-.\.venv\Scripts\python.exe scripts/local_compose.py --context desktop-linux backup
-.\.venv\Scripts\python.exe scripts/local_compose.py --context desktop-linux verify-backup '<путь к .dump>'
+```bash
+docker compose --env-file .local/docker/compose.env -f compose.yaml run --rm --no-deps backend python -m alembic upgrade head
 ```
 
-Backup создаёт бинарный pg_dump в `.local/backups`. Verify восстанавливает его
-в отдельную случайно названную БД verify_..., проверяет таблицы и удаляет только
-эту временную БД. Основная cg_backend не заменяется. Копии содержат персональные
-данные и хеши credentials: хранить их вместе с приватными файлами проекта.
+Эта команда обращается к той же настроенной внешней БД. Резервные копии храните у внешнего
+провайдера БД. Прежние команды локального `backup`/`verify-backup` удалены.
 
 Остановка без удаления данных:
 
@@ -151,7 +154,7 @@ Compose. Идентификатор BALANCE_VERSION обозначает тек�
 
 ## 4. Сквозные и автоматические проверки
 
-Бэкенд и реальный PostgreSQL внутри Docker:
+Тесты бэкенда в Docker с настроенным внешним PostgreSQL:
 
 ```powershell
 docker --context desktop-linux compose --env-file .local/docker/compose.env --profile test run --rm --no-deps tests

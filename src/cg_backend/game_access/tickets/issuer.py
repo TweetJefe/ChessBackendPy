@@ -9,7 +9,7 @@ import jwt
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from cg_backend.auth.domain import AuthIdentity
+from cg_backend.auth.domain import AuthIdentity, InvalidToken
 from cg_backend.game_access.targets import validate_server_url
 
 from .models import ISSUER, MAX_TICKET_SECONDS, PURPOSE, GameTicket, validate_audience
@@ -57,6 +57,10 @@ class GameTicketService:
             raise ValueError("Sandbox admission cannot contain a match invitation")
         now = int(self._clock())
         expires = now + self._ttl_seconds
+        if identity.session_expires_at is not None:
+            expires = min(expires, int(identity.session_expires_at.timestamp()))
+        if expires <= now:
+            raise InvalidToken("Session period ended")
         invitation = {}
         if invite_id is not None:
             if peer_id is None or peer_id == identity.player_id or join_until is None:

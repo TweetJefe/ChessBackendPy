@@ -4,6 +4,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from cg_backend.auth.application import build_auth_services
 from cg_backend.auth.credentials.passwords import PasswordService
 from cg_backend.auth.http import authentication_dependency
+from cg_backend.auth.sessions.issuance import SessionIssuer
 from cg_backend.auth.sessions.tokens import AccessTokens
 from cg_backend.config import Settings
 from cg_backend.database.engine import create_engine
@@ -13,6 +14,10 @@ from cg_backend.history.queries import MatchHistory
 from cg_backend.http.app import create_app
 from cg_backend.matches.grpc import create_grpc_server
 from cg_backend.matches.recording import MatchResultRecorder
+from cg_backend.playtests.client import PlaytestClient
+from cg_backend.playtests.participants import PlaytestParticipants
+from cg_backend.playtests.router import create_playtest_router
+from cg_backend.playtests.service import PlaytestSignIn
 from cg_backend.social.friends.service import FriendshipService
 from cg_backend.social.invitations.service import InvitationService
 from cg_backend.social.presence.service import PresenceService
@@ -57,6 +62,19 @@ async def run(settings: Settings) -> None:
             game_ticket_service=optional_game_ticket_service(settings),
             social_router=social_router,
             invitations=invitations,
+            playtest_router=(
+                create_playtest_router(
+                    PlaytestSignIn(
+                        sessions,
+                        SessionIssuer(auth.identity.tokens, settings.auth_refresh_seconds),
+                        PlaytestClient(settings.playtest_access_url, settings.playtest_api_token),
+                    ),
+                    participants=PlaytestParticipants(sessions),
+                    api_token=settings.playtest_api_token,
+                )
+                if settings.playtest_access_url
+                else None
+            ),
         )
         http_server = uvicorn.Server(
             uvicorn.Config(

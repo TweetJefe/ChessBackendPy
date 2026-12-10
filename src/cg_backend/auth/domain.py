@@ -3,7 +3,10 @@
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
+
+AuthMethod = Literal["password", "playtest"]
 
 
 class InvalidInput(ValueError):
@@ -39,6 +42,8 @@ class AuthIdentity:
     player_id: UUID
     username: str
     session_id: UUID
+    auth_method: AuthMethod = "password"
+    session_expires_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +57,7 @@ class TokenPair:
     username: str
     token_type: str = "bearer"
     recovery_key: str | None = field(default=None, repr=False)
+    auth_method: AuthMethod = "password"
 
 
 @dataclass(frozen=True, slots=True)

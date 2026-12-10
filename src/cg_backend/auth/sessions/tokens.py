@@ -40,10 +40,22 @@ class AccessTokens:
         self._audience = audience
         self.ttl_seconds = ttl_seconds
 
-    def issue(self, player_id: UUID, session_id: UUID, now: datetime) -> str:
+    def issue(
+        self,
+        player_id: UUID,
+        session_id: UUID,
+        now: datetime,
+        *,
+        expires_at: datetime | None = None,
+    ) -> str:
         if now.tzinfo is None or now.utcoffset() is None:
             raise ValueError("Access token timestamps must be timezone aware")
         issued_at = int(now.timestamp())
+        expiry = issued_at + self.ttl_seconds
+        if expires_at is not None:
+            expiry = min(expiry, int(expires_at.timestamp()))
+        if expiry <= issued_at:
+            raise InvalidToken("Session period ended")
         return jwt.encode(
             {
                 "sub": str(player_id),
@@ -53,7 +65,7 @@ class AccessTokens:
                 "aud": self._audience,
                 "iat": issued_at,
                 "nbf": issued_at,
-                "exp": issued_at + self.ttl_seconds,
+                "exp": expiry,
                 "token_use": "access",
             },
             self._secret,

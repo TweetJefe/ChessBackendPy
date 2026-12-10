@@ -3,8 +3,7 @@
     auto_https off
 }
 
-https://localhost, https://127.0.0.1 {
-    tls /run/secrets/localhost.crt /run/secrets/localhost.key
+(application_routes) {
     request_body {
         max_size 1MB
     }
@@ -18,4 +17,14 @@ https://localhost, https://127.0.0.1 {
     handle {
         reverse_proxy backend:8000
     }
+}
+
+https://:443 {
+    tls /run/secrets/localhost.crt /run/secrets/localhost.key
+    import application_routes
+}
+
+# Internal Docker listener for Cloudflare Tunnel; no host port is published.
+http://:80 {
+    import application_routes
 }

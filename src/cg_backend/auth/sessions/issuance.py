@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cg_backend.auth.domain import TokenPair
+from cg_backend.auth.domain import InvalidToken, TokenPair
 from cg_backend.auth.orm import AuthCredential, AuthSession, RefreshToken
 from cg_backend.auth.sessions.tokens import AccessTokens, random_refresh_token, refresh_digest
 
@@ -18,16 +18,26 @@ class SessionIssuer:
         self.refresh_ttl_seconds = refresh_ttl_seconds
 
     async def issue(
-        self, session: AsyncSession, credential: AuthCredential, device_name: str | None
+        self,
+        session: AsyncSession,
+        credential: AuthCredential,
+        device_name: str | None,
+        *,
+        expires_at: datetime | None = None,
     ) -> TokenPair:
         now = datetime.now(UTC)
+        expiry = now + timedelta(seconds=self.refresh_ttl_seconds)
+        if expires_at is not None:
+            expiry = min(expiry, expires_at)
+        if expiry <= now:
+            raise InvalidToken("Session period ended")
         login = AuthSession(
             session_id=uuid4(),
             player_id=credential.player_id,
             device_name=device_name,
             created_at=now,
             last_used_at=now,
-            expires_at=now + timedelta(seconds=self.refresh_ttl_seconds),
+            expires_at=expiry,
         )
         session.add(login)
         await session.flush()
@@ -46,11 +56,16 @@ class SessionIssuer:
             )
         )
         return TokenPair(
-            access_token=self.tokens.issue(credential.player_id, login.session_id, now),
+            access_token=self.tokens.issue(
+                credential.player_id, login.session_id, now, expires_at=login.expires_at
+            ),
             refresh_token=raw_refresh,
-            expires_in=self.tokens.ttl_seconds,
+            expires_in=min(
+                self.tokens.ttl_seconds, int(login.expires_at.timestamp()) - int(now.timestamp())
+            ),
             refresh_expires_at=login.expires_at,
             session_id=login.session_id,
             player_id=credential.player_id,
             username=credential.username,
+            auth_method="playtest" if credential.password_hash is None else "password",
         )

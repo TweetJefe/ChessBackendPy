@@ -121,6 +121,7 @@ async def test_authenticated_account_and_history_use_the_same_verified_identity(
         "player_id": str(PLAYER),
         "username": "alice",
         "session_id": str(SESSION),
+        "auth_method": "password",
     }
     reply = await client.get("/v1/auth/sessions", headers=headers)
     assert reply.status_code == 200

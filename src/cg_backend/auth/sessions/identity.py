@@ -29,4 +29,10 @@ class SessionAuthenticator:
             ).first()
             if row is None or not is_active(row[0], datetime.now(UTC)):
                 raise InvalidToken("Session is expired or revoked")
-            return AuthIdentity(row[1].player_id, row[1].username, row[0].session_id)
+            return AuthIdentity(
+                row[1].player_id,
+                row[1].username,
+                row[0].session_id,
+                auth_method="playtest" if row[1].password_hash is None else "password",
+                session_expires_at=row[0].expires_at,
+            )

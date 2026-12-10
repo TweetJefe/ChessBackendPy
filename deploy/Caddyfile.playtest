@@ -1,0 +1,33 @@
+{
+    admin off
+    auto_https off
+}
+
+(application_routes) {
+    request_body {
+        max_size 1MB
+    }
+    @miniapp path /playtest /playtest/*
+    handle @miniapp {
+        reverse_proxy playtest:8080
+    }
+    @websocket path /ws /ws/sandbox
+    handle @websocket {
+        reverse_proxy game:8765
+    }
+    handle_path /game-health/* {
+        reverse_proxy game:8765
+    }
+    handle {
+        reverse_proxy backend:8000
+    }
+}
+
+https://:443 {
+    tls /run/secrets/localhost.crt /run/secrets/localhost.key
+    import application_routes
+}
+
+http://:80 {
+    import application_routes
+}

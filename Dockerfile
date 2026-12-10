@@ -8,4 +8,4 @@ COPY src ./src
 COPY migrations ./migrations
 COPY deploy ./deploy
 RUN pip install --no-cache-dir --no-deps .
-CMD ["python", "-m", "cg_backend"]
+CMD ["sh", "-c", "python -m alembic upgrade head && exec python -m cg_backend"]

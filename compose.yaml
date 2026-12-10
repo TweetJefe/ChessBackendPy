@@ -10,34 +10,11 @@ x-application: &application
   security_opt: [no-new-privileges:true]
 
 services:
-  postgres:
-    image: postgres:18
-    environment:
-      POSTGRES_DB: cg_backend
-      POSTGRES_USER: cg_backend
-      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
-    secrets: [postgres_password]
-    volumes: [postgres_data:/var/lib/postgresql]
-    healthcheck:
-      test: [CMD-SHELL, pg_isready -U cg_backend -d cg_backend]
-      interval: 3s
-      timeout: 3s
-      retries: 30
-    restart: unless-stopped
-
-  migrate:
-    <<: *application
-    command: [python, -m, alembic, upgrade, head]
-    environment:
-      DATABASE_URL_FILE: /run/secrets/database_url
-    secrets: [database_url]
-    depends_on:
-      postgres: {condition: service_healthy}
-
   backend:
     <<: *application
     environment:
       DATABASE_URL_FILE: /run/secrets/database_url
+      PGSSLROOTCERT: /etc/ssl/certs/ca-certificates.crt
       SERVICE_TOKEN_FILE: /run/secrets/service_token
       AUTH_JWT_SECRET_FILE: /run/secrets/auth_jwt_secret
       GRPC_BIND: 0.0.0.0:50051
@@ -54,8 +31,6 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
-    depends_on:
-      migrate: {condition: service_completed_successfully}
     restart: unless-stopped
 
   game:
@@ -132,16 +107,10 @@ services:
       - >-
         pip install --no-cache-dir --target /tmp/test-deps pytest==9.2.0 pytest-asyncio==1.5.0 httpx==0.29.0 >/dev/null &&
         python -c "import os,pathlib,pytest; os.environ['TEST_DATABASE_URL']=pathlib.Path(os.environ.pop('DATABASE_URL_FILE')).read_text().strip(); raise SystemExit(pytest.main(['-q','-p','no:cacheprovider','--basetemp=/tmp/pytest','--tb=short','tests']))"
-    depends_on:
-      postgres: {condition: service_healthy}
-      migrate: {condition: service_completed_successfully}
-
 volumes:
-  postgres_data:
   game_data:
 
 secrets:
-  postgres_password: {file: ./.local/docker/secrets/postgres_password}
   database_url: {file: ./.local/docker/secrets/database_url}
   service_token: {file: ./.local/docker/secrets/service_token}
   auth_jwt_secret: {file: ./.local/docker/secrets/auth_jwt_secret}

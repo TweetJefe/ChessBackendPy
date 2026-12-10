@@ -4,6 +4,8 @@ from pathlib import Path
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519
 
+from .database import require_external_database
+
 
 def save_private(path: Path, content: bytes) -> None:
     with path.open("xb") as output:
@@ -20,13 +22,10 @@ def private_bytes(key) -> bytes:
 
 
 def ensure_credentials(directory: Path) -> None:
-    for name in ("postgres_password", "service_token", "auth_jwt_secret"):
+    require_external_database(directory / "database_url")
+    for name in ("service_token", "auth_jwt_secret"):
         if not (directory / name).exists():
             save_private(directory / name, secrets.token_urlsafe(48).encode())
-    if not (directory / "database_url").exists():
-        password = (directory / "postgres_password").read_text().strip()
-        value = f"postgresql+asyncpg://cg_backend:{password}@postgres:5432/cg_backend"
-        save_private(directory / "database_url", value.encode())
     if not (directory / "game_ticket_private.pem").exists():
         key = ed25519.Ed25519PrivateKey.generate()
         save_private(directory / "game_ticket_private.pem", private_bytes(key))

@@ -1,0 +1,58 @@
+# docker compose -f compose.yaml -f compose.playtest.yaml up -d --build
+services:
+  proxy:
+    volumes: [./deploy/Caddyfile.playtest:/etc/caddy/Caddyfile:ro]
+    depends_on:
+      playtest: {condition: service_healthy}
+
+  backend:
+    environment:
+      PLAYTEST_ACCESS_URL: http://playtest:8080
+      PLAYTEST_ALLOW_HTTP: "true"
+      PLAYTEST_API_TOKEN_FILE: /run/secrets/playtest_api_token
+    secrets: [playtest_api_token]
+    depends_on:
+      playtest: {condition: service_healthy}
+
+  playtest:
+    build: ./playtest_access
+    image: cursedgrid-playtest:local
+    environment: &playtest-environment
+      PLAYTEST_DATABASE_PATH: /data/playtests.sqlite3
+      PLAYTEST_KEY_SECRET_FILE: /run/secrets/playtest_key_secret
+      PLAYTEST_API_TOKEN_FILE: /run/secrets/playtest_api_token
+      TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
+      PLAYTEST_PLATFORM_URL: http://backend:8000
+      PLAYTEST_ALLOW_HTTP: "true"
+      PLAYTEST_PUBLIC_URL: ${PLAYTEST_PUBLIC_URL:-}
+      PLAYTEST_DOWNLOAD_URL: ${PLAYTEST_DOWNLOAD_URL:-https://discord.gg/DVQ66DrNH}
+      PLAYTEST_DEFAULT_WAVE: ${PLAYTEST_DEFAULT_WAVE:-wave-2}
+    secrets: [playtest_key_secret, playtest_api_token, telegram_bot_token]
+    volumes: [playtest_data:/data]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  playtest-bot:
+    build: ./playtest_access
+    image: cursedgrid-playtest:local
+    command: [cg-playtest, bot]
+    environment:
+      <<: *playtest-environment
+      TELEGRAM_BOT_TOKEN_FILE: /run/secrets/telegram_bot_token
+    secrets: [playtest_key_secret, playtest_api_token, telegram_bot_token]
+    volumes: [playtest_data:/data]
+    depends_on:
+      playtest: {condition: service_healthy}
+    restart: unless-stopped
+
+volumes:
+  playtest_data:
+
+secrets:
+  playtest_key_secret: {file: ./.local/docker/secrets/playtest_key_secret}
+  playtest_api_token: {file: ./.local/docker/secrets/playtest_api_token}
+  telegram_bot_token: {file: ./.local/docker/secrets/telegram_bot_token}

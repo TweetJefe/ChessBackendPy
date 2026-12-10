@@ -15,6 +15,7 @@ from cg_backend.auth.domain import (
 )
 from cg_backend.auth.http import AUTH_HEADERS
 from cg_backend.database.errors import transient_database_error
+from cg_backend.playtests.client import PlaytestError
 from cg_backend.social.errors import SocialError
 
 
@@ -26,6 +27,14 @@ def error_response(status: int, detail: str, headers: dict[str, str] | None = No
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(PlaytestError)
+    async def playtest_error(_request, error: PlaytestError):
+        return JSONResponse(
+            status_code=error.status,
+            content={"detail": error.code},
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request, _error):
         # FastAPI's default errors include request input, including passwords and refresh tokens.

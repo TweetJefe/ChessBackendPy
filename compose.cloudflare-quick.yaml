@@ -1,0 +1,7 @@
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: [tunnel, --no-autoupdate, --url, "http://proxy:80"]
+    restart: unless-stopped
+    depends_on:
+      proxy: {condition: service_started}

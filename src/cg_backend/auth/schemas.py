@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, field_validator
 
-from .domain import normalize_device_name
+from .domain import AuthMethod, normalize_device_name
 
 Username = Annotated[
     str, Field(min_length=3, max_length=32, pattern=r"^[A-Za-z0-9_]+$", strict=True, repr=False)
@@ -67,6 +67,7 @@ class TokenResponse(BaseModel):
     player_id: UUID
     username: str
     token_type: str = "bearer"
+    auth_method: AuthMethod = "password"
 
 
 class RegistrationResponse(TokenResponse):
@@ -79,6 +80,7 @@ class IdentityResponse(BaseModel):
     player_id: UUID
     username: str
     session_id: UUID
+    auth_method: AuthMethod = "password"
 
 
 class SessionResponse(BaseModel):

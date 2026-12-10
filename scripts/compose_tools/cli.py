@@ -1,10 +1,9 @@
-"""Управление локальным Compose: ключи, TLS, запуск и проверяемые резервные копии."""
+"""Управление Compose с внешней PostgreSQL: ключи, TLS и запуск."""
 
 import argparse
 import subprocess
 from pathlib import Path
 
-from .backups import backup, verify_backup
 from .initialize import initialize
 from .project import ComposeProject
 
@@ -20,17 +19,13 @@ def main() -> None:
     commands.add_parser("up")
     commands.add_parser("stop")
     commands.add_parser("status")
-    commands.add_parser("backup")
-    verify = commands.add_parser("verify-backup")
-    verify.add_argument("backup_file", type=Path)
     args = parser.parse_args()
     project = ComposeProject(Path(__file__).resolve().parents[2], args.context)
     if args.action == "init":
-        initialize(project, args.server_source, args.java_home, args.https_port)
-    elif args.action == "backup":
-        backup(project)
-    elif args.action == "verify-backup":
-        verify_backup(project, args.backup_file)
+        try:
+            initialize(project, args.server_source, args.java_home, args.https_port)
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
     else:
         command = {
             "up": ["up", "-d", "--build", "--wait", "--wait-timeout", "180"],

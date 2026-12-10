@@ -27,9 +27,12 @@ def create_app(
     game_ticket_service: GameTicketService | None = None,
     social_router: APIRouter | None = None,
     invitations: InviteAuthorizer | None = None,
+    playtest_router: APIRouter | None = None,
 ) -> FastAPI:
     app = FastAPI(title="CG Python Backend", version="0.1.0")
     install_error_handlers(app)
+    if playtest_router is not None:
+        app.include_router(playtest_router)
     authenticator = auth.identity if auth is not None else None
     if auth is not None:
         identity = authentication_dependency(auth.identity)

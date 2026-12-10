@@ -6,6 +6,7 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from .environment import env_secret
@@ -36,8 +37,36 @@ class Settings:
     game_server_url: str | None = None
     game_server_audience: str = "mobachess-local"
     game_ticket_seconds: int = 45
+    playtest_access_url: str | None = None
+    playtest_api_token: str | None = field(default=None, repr=False)
+    playtest_allow_http: bool = False
 
     def __post_init__(self) -> None:
+        if bool(self.playtest_access_url) != bool(self.playtest_api_token):
+            raise ValueError("Configure PLAYTEST_ACCESS_URL and PLAYTEST_API_TOKEN together")
+        if self.playtest_api_token is not None:
+            if not _valid_token(self.playtest_api_token) or self.playtest_api_token in {
+                self.service_token,
+                self.auth_jwt_secret,
+            }:
+                raise ValueError("PLAYTEST_API_TOKEN requires a distinct secret, at least 32 chars")
+            url = urlsplit(self.playtest_access_url)
+            if (
+                url.scheme not in {"https", "http"}
+                or not url.hostname
+                or url.username
+                or url.password
+                or url.query
+                or url.fragment
+                or (
+                    url.scheme == "http"
+                    and not self.playtest_allow_http
+                    and url.hostname not in {"localhost", "127.0.0.1", "::1"}
+                )
+            ):
+                raise ValueError("PLAYTEST_ACCESS_URL requires HTTPS or explicitly trusted HTTP")
+        if type(self.playtest_allow_http) is not bool:
+            raise ValueError("PLAYTEST_ALLOW_HTTP must be a boolean")
         if not self.database_url.startswith("postgresql+asyncpg://"):
             raise ValueError("DATABASE_URL must use postgresql+asyncpg://")
         if not _valid_token(self.service_token):
@@ -123,6 +152,9 @@ class Settings:
         legacy = os.getenv("ALLOW_LEGACY_PLAYER_TOKENS", "false").lower()
         if legacy not in {"true", "false"}:
             raise ValueError("ALLOW_LEGACY_PLAYER_TOKENS must be true or false")
+        playtest_http = os.getenv("PLAYTEST_ALLOW_HTTP", "false").lower()
+        if playtest_http not in {"true", "false"}:
+            raise ValueError("PLAYTEST_ALLOW_HTTP must be true or false")
         return cls(
             database_url=env_secret("DATABASE_URL"),
             service_token=env_secret("SERVICE_TOKEN"),
@@ -147,4 +179,7 @@ class Settings:
             game_server_url=os.getenv("GAME_SERVER_URL") or None,
             game_server_audience=os.getenv("GAME_SERVER_AUDIENCE", "mobachess-local"),
             game_ticket_seconds=int(os.getenv("GAME_TICKET_SECONDS", "45")),
+            playtest_access_url=os.getenv("PLAYTEST_ACCESS_URL") or None,
+            playtest_api_token=env_secret("PLAYTEST_API_TOKEN") or None,
+            playtest_allow_http=playtest_http == "true",
         )

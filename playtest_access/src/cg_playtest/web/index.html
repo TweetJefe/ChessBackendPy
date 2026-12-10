@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121014">
+  <meta name="color-scheme" content="dark">
+  <title>Cursed Grid — закрытый плейтест</title>
+  <link rel="preload" href="assets/Literata-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="world" aria-hidden="true"></div>
+  <div class="page-frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <main class="shell">
+    <header class="intro">
+      <a class="wordmark" href="./" aria-label="Cursed Grid — приглашение">CURSED <span>GRID</span></a>
+      <p class="eyebrow">ПЕРВЫЕ ИГРОКИ. ПЕРВЫЕ ИСТОРИИ.</p>
+      <h1>Ваш ход.<br><em>Раньше остальных.</em></h1>
+      <p class="intro-copy">У каждой партии есть начало.<br>Станьте частью нашего.</p>
+      <div class="intro-rule" aria-hidden="true"><span>◇</span></div>
+      <p class="intro-foot">Персональное приглашение<br>в закрытый плейтест Cursed Grid</p>
+    </header>
+
+    <section class="panel" aria-labelledby="panel-title">
+      <div class="panel-corners" aria-hidden="true"></div>
+      <div class="panel-top"><span class="eyebrow">CLOSED PLAYTEST</span><span class="seal" aria-hidden="true">CG</span></div>
+      <h2 id="panel-title">Ваше приглашение</h2>
+      <p id="wave-title" class="wave-title">В закрытый круг Cursed Grid</p>
+      <div class="divider" aria-hidden="true"><span>◇</span></div>
+
+      <div id="wave-picker" class="wave-picker" hidden>
+        <label for="wave">Волна плейтеста</label>
+        <select id="wave"></select>
+      </div>
+      <p id="loading" class="loading" role="status">Открываем ваш пропуск…</p>
+
+      <section id="registration" hidden aria-label="Получить приглашение">
+        <p class="section-copy">Всего несколько мест за этой доской.<br>Одно из них может стать вашим.</p>
+        <form id="enroll-form">
+          <label for="username">Ваш игровой ник</label>
+          <div class="field-frame"><input id="username" name="username" placeholder="Например, shadow" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" minlength="3" pattern="[A-Za-z0-9_]{3,32}" required aria-describedby="username-hint form-error"></div>
+          <p id="username-hint" class="hint">3–32 латинские буквы, цифры и знак _</p>
+          <p id="form-error" class="error" role="alert" hidden></p>
+          <button id="enroll-button" class="button primary" type="submit">Получить приглашение</button>
+        </form>
+        <p class="under-button">Ваш ник, ваше место, ваш первый ход.<br>Пароль и отдельная регистрация не нужны.</p>
+      </section>
+
+      <section id="invitation" hidden aria-label="Персональный пропуск">
+        <div class="pass-heading"><span class="eyebrow">ПЕРСОНАЛЬНЫЙ ПРОПУСК</span><span id="pass-status" class="status-tag"></span></div>
+        <p id="player-name" class="player-name"></p>
+        <div class="serial"><span class="serial-label">Приглашение</span><span id="invitation-number"></span></div>
+        <div class="key-frame">
+          <p id="key-label" class="eyebrow">КЛЮЧ ДОСТУПА</p>
+          <code id="access-key"></code>
+          <p id="key-hint" class="hint"></p>
+        </div>
+        <button id="copy-button" class="button primary" type="button"><span class="copy-icon" aria-hidden="true"></span><span id="copy-label">Скопировать ключ</span></button>
+        <button id="login-button" class="button primary" type="button" hidden>Получить код входа</button>
+        <p id="login-error" class="error" role="alert" hidden></p>
+        <p id="entry-help" class="under-button">В игре откройте «Закрытый плейтест»<br>и вставьте ключ. До встречи за доской.</p>
+      </section>
+
+      <section id="unavailable" class="unavailable" hidden>
+        <div class="empty-mark" aria-hidden="true">◇</div>
+        <h3 id="unavailable-title"></h3>
+        <p id="unavailable-copy"></p>
+        <button id="retry-button" class="button secondary" type="button" hidden>Попробовать снова</button>
+      </section>
+
+      <section id="wave-info" class="wave-info" hidden aria-label="Места и даты">
+        <div class="capacity-line"><span>Выдано приглашений</span><strong id="capacity-count"></strong></div>
+        <progress id="capacity-progress" max="30" value="0" aria-label="Занятые места"></progress>
+        <div class="period"><span class="eyebrow">ДАТЫ ПЛЕЙТЕСТА</span><p id="period"></p></div>
+      </section>
+      <a id="download" class="button secondary" href="" target="_blank" rel="noopener noreferrer" hidden>Скачать игру в Discord</a>
+      <div class="divider bottom-divider" aria-hidden="true"><span>◇</span></div>
+      <p class="closing">Вы здесь до того,<br>как об этой игре узнают остальные.</p>
+    </section>
+    <footer class="footer"><span>CURSED GRID</span><span>Создаём игру. Вместе с вами.</span></footer>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

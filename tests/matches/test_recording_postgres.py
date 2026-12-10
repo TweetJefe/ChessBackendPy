@@ -21,7 +21,7 @@ pytestmark = pytest.mark.postgres
 async def test_migration_created_expected_revision(database):
     async with database.engine.connect() as connection:
         assert await connection.scalar(text("SELECT version_num FROM alembic_version")) == (
-            "0005_social"
+            "0007_playtest_profiles"
         )
 
 

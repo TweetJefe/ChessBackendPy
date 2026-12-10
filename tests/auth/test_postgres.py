@@ -549,6 +549,7 @@ async def test_http_account_lifecycle_and_history_use_real_persisted_auth(auth):
             "player_id": first["player_id"],
             "username": "httpuser",
             "session_id": first["session_id"],
+            "auth_method": "password",
         }
         assert PASSWORD not in me.text and "argon2" not in me.text
         assert (await client.get("/v1/me/matches", headers=headers)).json() == []

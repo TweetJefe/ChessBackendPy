@@ -3,7 +3,7 @@ import asyncio
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-EXPECTED_REVISION = "0005_social"
+EXPECTED_REVISION = "0007_playtest_profiles"
 
 
 class DatabaseReadiness:
