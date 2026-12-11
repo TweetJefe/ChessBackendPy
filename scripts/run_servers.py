@@ -116,7 +116,7 @@ def serve(args):
         compose += ["-f", str(backend / "compose.playtest.yaml")]
     # Значения env-файла должны иметь приоритет над старым export в терминале.
     environment = os.environ.copy()
-    for key in ("PUBLIC_GAME_SERVER_URL", "COMPOSE_PROJECT_NAME", "HTTPS_PORT",
+    for key in ("PUBLIC_GAME_SERVER_URL", "COMPOSE_PROJECT_NAME", "HTTPS_PORT", "MATCH_SECONDS",
                 "PLAYTEST_PUBLIC_URL", "PLAYTEST_DOWNLOAD_URL", "PLAYTEST_DEFAULT_WAVE"):
         value = setting(env_file, key)
         if value is not None:
