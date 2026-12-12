@@ -59,12 +59,25 @@ URL внешней PostgreSQL хранится в `.local/docker/secrets/databas
 Локальной БД и отдельного контейнера миграций нет. При старте backend выполняет
 `alembic upgrade head` для внешней БД, затем запускает HTTP/gRPC. Ошибка миграции
 блокирует запуск backend.
-Также нужны `curl` и `cloudflared` (на Mac: `brew install cloudflared`). Скрипт
-собирает и запускает серверы, поднимает туннель вне Docker, проверяет backend/game
-и автоматически обновляет публичный WSS-адрес. HTTPS-ссылку выводит в терминал
-для ввода в клиентах; сами клиенты не запускает. Терминал оставьте открытым.
-Ctrl+C останавливает туннель, Docker-сервисы и данные остаются.
-`--check` проверяет настройки без запуска, `--no-build` пропускает сборку образов.
+Нужен `curl`. Для постоянного туннеля плейтеста один раз настройте стенд.
+
+1. В Cloudflare создайте туннель `cursedgrid-playtest`. Сохраните только токен
+   в `.local/docker/secrets/cloudflare_tunnel_token` с правами `600`.
+2. В `.local/docker/compose.env` задайте `CLOUDFLARE_HOSTNAME=api.cursedgrid.com`.
+   Скрипт вычислит адреса WSS и Mini App из имени хоста и запустит
+   [контейнер cloudflared](compose.cloudflare.yaml) с UID владельца файла.
+3. Выполните `python3 scripts/run_servers.py --playtest`. В Cloudflare для
+   подключённого туннеля добавьте Published application с именем
+   `api.cursedgrid.com`, без ограничения пути, на `http://proxy:80`.
+   Если проверка истекла до обновления DNS, повторите команду с `--no-build`.
+4. После проверки HTTPS, игры и Mini App запустится бот. Терминал можно закрыть.
+   Для просмотра соединений используйте `docker logs --tail 30 mobachess-local-cloudflared-1`.
+   После замены токена пересоздайте контейнер туннеля.
+
+Без `--playtest` запускается конфигурация без маршрутов Mini App. Если нет ни
+имени хоста, ни файла токена, используется временный Quick Tunnel. Для него нужен
+`cloudflared` на хосте и открытый терминал. Ctrl+C остановит временный туннель.
+`--check` проверяет локальную конфигурацию без запуска, `--no-build` пропускает сборку.
 
 Состав стенда: backend с внешней PostgreSQL, игровой процесс с read-only
 исходниками, Caddy HTTPS/WSS и мониторинг. [Полная инструкция](docs/local-deployment.md)

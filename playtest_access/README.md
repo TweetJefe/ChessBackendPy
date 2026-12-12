@@ -103,9 +103,12 @@ python3 scripts/run_servers.py --playtest
 ```
 
 Флаг `--playtest` подключает [Compose-дополнение](../compose.playtest.yaml).
-Скрипт получает текущий Cloudflare URL, записывает `PLAYTEST_PUBLIC_URL`,
-обновляет сервис и запускает бота с новой кнопкой. Ссылка в посте остаётся ссылкой
-на бота: вручную менять её при перезапуске туннеля не требуется.
+Для [постоянного туннеля](../README.md#локальный-запуск-через-docker-compose)
+укажите `CLOUDFLARE_HOSTNAME=api.cursedgrid.com`. Скрипт задаёт
+`PLAYTEST_PUBLIC_URL=https://api.cursedgrid.com/playtest/` и запускает бота
+после проверки публичного адреса. Для Quick Tunnel скрипт получает временный URL.
+Кнопки в старых сообщениях сохраняют прежний адрес. Чтобы получить новую кнопку,
+отправьте боту `/start`.
 
 [Caddyfile.playtest](../deploy/Caddyfile.playtest) публикует через существующий
 прокси только `/playtest` и `/playtest/*`; `/v1/redeem` сервиса остаётся внутренним.

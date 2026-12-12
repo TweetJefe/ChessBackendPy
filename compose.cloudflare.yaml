@@ -1,0 +1,22 @@
+# Именованный туннель. В Cloudflare укажите HTTP → proxy:80 без фильтра пути.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    user: "${CLOUDFLARED_UID:-65532}:65532"
+    command: [tunnel, --no-autoupdate, --metrics, "127.0.0.1:2000", run, --token-file, /run/secrets/cloudflare_tunnel_token]
+    secrets: [cloudflare_tunnel_token]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on:
+      proxy: {condition: service_started}
+    healthcheck:
+      test: [CMD, cloudflared, tunnel, --metrics, "127.0.0.1:2000", ready]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+secrets:
+  cloudflare_tunnel_token: {file: ./.local/docker/secrets/cloudflare_tunnel_token}
