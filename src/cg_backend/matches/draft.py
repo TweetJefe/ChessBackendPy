@@ -107,9 +107,11 @@ DRAFT_ORDER_V2 = (
     ("BLACK", "PICK"),
     ("WHITE", "PICK"),
 )
+DRAFT_ORDER_V3 = (("BLACK", "BAN"), ("WHITE", "BAN"), *DRAFT_ORDER_V2[2:])
 DRAFT_ORDERS = {
     ("match-draft-v1", "java-86d2dba"): DRAFT_ORDER_V1,
     ("match-draft-v2", "java-86d2dba"): DRAFT_ORDER_V2,
+    ("match-draft-v3", "java-86d2dba"): DRAFT_ORDER_V3,
 }
 
 

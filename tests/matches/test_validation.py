@@ -1,6 +1,7 @@
 """Semantic acceptance tests for immutable facts, not transport implementation."""
 
 from copy import deepcopy
+from itertools import permutations
 from uuid import UUID
 
 import pytest
@@ -18,7 +19,10 @@ def test_valid_result_is_immutable_and_normalizes_timestamp():
         model.players[0].outcome = "LOSS"
 
 
-@pytest.mark.parametrize("version", ["match-draft-v1", "match-draft-v2"])
+DRAFT_VERSIONS = ("match-draft-v1", "match-draft-v2", "match-draft-v3")
+
+
+@pytest.mark.parametrize("version", DRAFT_VERSIONS)
 def test_complete_draft_matches_actual_catalog_rules_and_starting_squares(version):
     model = FinalResult.model_validate(complete_payload(version))
     assert model.rules_version == version
@@ -102,7 +106,7 @@ def test_invalid_facts_are_rejected(mutation):
         lambda p: p.update(rules_version="unknown-v2"),
         lambda p: p.update(catalog_version="unknown-v2"),
         lambda p: p["draft"]["actions"][0].update(index=1),
-        lambda p: p["draft"]["actions"][0].update(side="BLACK"),
+        lambda p: p["draft"]["actions"][0].update(side=p["draft"]["actions"][1]["side"]),
         lambda p: p["draft"]["actions"][1].update(hero_id=p["draft"]["actions"][0]["hero_id"]),
         lambda p: p["draft"]["actions"][0].update(hero_id="NOT_A_HERO"),
         lambda p: p["draft"]["actions"][0].update(automatic=True),
@@ -112,7 +116,7 @@ def test_invalid_facts_are_rejected(mutation):
         lambda p: p["draft"].update(unavailable_reason="History lost"),
     ],
 )
-@pytest.mark.parametrize("version", ["match-draft-v1", "match-draft-v2"])
+@pytest.mark.parametrize("version", DRAFT_VERSIONS)
 def test_invalid_complete_draft_is_rejected(mutation, version):
     payload = complete_payload(version)
     mutation(payload)
@@ -130,7 +134,7 @@ def test_protobuf_decimal_uint64_strings_are_accepted_but_not_float_values():
 
 @pytest.mark.parametrize(
     ("actual", "declared"),
-    [("match-draft-v1", "match-draft-v2"), ("match-draft-v2", "match-draft-v1")],
+    list(permutations(DRAFT_VERSIONS, 2)),
 )
 def test_complete_draft_requires_the_declared_order(actual, declared):
     payload = complete_payload(actual)

@@ -234,8 +234,9 @@ async def test_history_details_and_statistics_are_scoped_to_participant(database
     assert (stats["matches"], stats["wins"], stats["draws"], stats["win_rate"]) == (2, 1, 1, 0.5)
 
 
-async def test_v2_redelivery_preserves_draft_and_counts_once(database):
-    match = FinalResult.model_validate(complete_payload("match-draft-v2"))
+@pytest.mark.parametrize("version", ["match-draft-v2", "match-draft-v3"])
+async def test_redelivery_preserves_draft_and_counts_once(database, version):
+    match = FinalResult.model_validate(complete_payload(version))
     assert await database.recorder.submit(match) == "STORED"
     assert await database.recorder.submit(match) == "ALREADY_STORED"
     assert await database.history.details(PLAYER_A, match.match_id) == match.canonical_payload()
