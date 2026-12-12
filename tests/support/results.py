@@ -44,6 +44,7 @@ def complete_payload(version="match-draft-v1") -> dict:
         "match-draft-v1": "WB BB BP WP WP BP BB WB WP BP BP WP WB BB WP BP",
         "match-draft-v2": "WB BB BP WP BB WB WP BP BP WP WB BB WP BP BP WP",
         "match-draft-v3": "BB WB BP WP BB WB WP BP BP WP WB BB WP BP BP WP",
+        "match-draft-v4": "BB WB BP WP BB WB WP BP BP WP BB WB BP WP WP BP",
     }[version].split()
     payload = valid_payload()
     payload["rules_version"] = version

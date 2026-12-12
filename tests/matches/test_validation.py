@@ -19,7 +19,7 @@ def test_valid_result_is_immutable_and_normalizes_timestamp():
         model.players[0].outcome = "LOSS"
 
 
-DRAFT_VERSIONS = ("match-draft-v1", "match-draft-v2", "match-draft-v3")
+DRAFT_VERSIONS = ("match-draft-v1", "match-draft-v2", "match-draft-v3", "match-draft-v4")
 
 
 @pytest.mark.parametrize("version", DRAFT_VERSIONS)
