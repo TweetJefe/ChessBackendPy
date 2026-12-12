@@ -13,7 +13,7 @@ from cg_backend.matches.result import FinalResult
 from cg_backend.statistics import updates
 from cg_backend.statistics.queries import PlayerStatistics
 from tests.support.database import OUTSIDER, PLAYER_A, PLAYER_B, row_counts
-from tests.support.results import result
+from tests.support.results import complete_payload, result
 
 pytestmark = pytest.mark.postgres
 
@@ -232,3 +232,12 @@ async def test_history_details_and_statistics_are_scoped_to_participant(database
     }
     stats = await database.statistics.stats(PLAYER_A)
     assert (stats["matches"], stats["wins"], stats["draws"], stats["win_rate"]) == (2, 1, 1, 0.5)
+
+
+async def test_v2_redelivery_preserves_draft_and_counts_once(database):
+    match = FinalResult.model_validate(complete_payload("match-draft-v2"))
+    assert await database.recorder.submit(match) == "STORED"
+    assert await database.recorder.submit(match) == "ALREADY_STORED"
+    assert await database.history.details(PLAYER_A, match.match_id) == match.canonical_payload()
+    for player in (PLAYER_A, PLAYER_B):
+        assert (await database.statistics.stats(player))["matches"] == 1

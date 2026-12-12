@@ -70,7 +70,7 @@ CATALOG = {
     "SHIVA": "ROOK",
 }
 QUOTAS = {"PAWN": 2, "BISHOP": 1, "KNIGHT": 1, "ROOK": 1}
-DRAFT_ORDER = (
+DRAFT_ORDER_V1 = (
     ("WHITE", "BAN"),
     ("BLACK", "BAN"),
     ("BLACK", "PICK"),
@@ -89,16 +89,40 @@ DRAFT_ORDER = (
     ("BLACK", "PICK"),
 )
 
+DRAFT_ORDER_V2 = (
+    ("WHITE", "BAN"),
+    ("BLACK", "BAN"),
+    ("BLACK", "PICK"),
+    ("WHITE", "PICK"),
+    ("BLACK", "BAN"),
+    ("WHITE", "BAN"),
+    ("WHITE", "PICK"),
+    ("BLACK", "PICK"),
+    ("BLACK", "PICK"),
+    ("WHITE", "PICK"),
+    ("WHITE", "BAN"),
+    ("BLACK", "BAN"),
+    ("WHITE", "PICK"),
+    ("BLACK", "PICK"),
+    ("BLACK", "PICK"),
+    ("WHITE", "PICK"),
+)
+DRAFT_ORDERS = {
+    ("match-draft-v1", "java-86d2dba"): DRAFT_ORDER_V1,
+    ("match-draft-v2", "java-86d2dba"): DRAFT_ORDER_V2,
+}
+
 
 def validate_draft(draft: Draft, rules: str, catalog: str) -> None:
     if draft.status == "UNAVAILABLE":
         return
-    if (rules, catalog) != ("match-draft-v1", "java-86d2dba"):
+    order = DRAFT_ORDERS.get((rules, catalog))
+    if order is None:
         raise ValueError("Unsupported complete draft rules/catalog version")
     used: set[str] = set()
     picks: dict[Side, list[str]] = {side: [] for side in Side}
     reserve = dict.fromkeys(Side, 60_000_000_000)
-    for index, (action, expected) in enumerate(zip(draft.actions, DRAFT_ORDER, strict=True)):
+    for index, (action, expected) in enumerate(zip(draft.actions, order, strict=True)):
         if action.index != index or (action.side, action.kind) != expected:
             raise ValueError("Invalid draft action index/order")
         if action.hero_id not in CATALOG or action.hero_id in used:
