@@ -18,8 +18,9 @@ def test_valid_result_is_immutable_and_normalizes_timestamp():
         model.players[0].outcome = "LOSS"
 
 
-def test_complete_draft_matches_actual_catalog_rules_and_starting_squares():
-    model = FinalResult.model_validate(complete_payload())
+@pytest.mark.parametrize("rules_version", ["match-draft-v1", "match-draft-v2"])
+def test_complete_draft_matches_actual_catalog_rules_and_starting_squares(rules_version):
+    model = FinalResult.model_validate(complete_payload(rules_version))
     assert len(model.draft.actions) == 16
     assert len(model.draft.lineups[0].heroes) == 5
 
@@ -110,8 +111,9 @@ def test_invalid_facts_are_rejected(mutation):
         lambda p: p["draft"].update(unavailable_reason="History lost"),
     ],
 )
-def test_invalid_complete_draft_is_rejected(mutation):
-    payload = complete_payload()
+@pytest.mark.parametrize("rules_version", ["match-draft-v1", "match-draft-v2"])
+def test_invalid_complete_draft_is_rejected(mutation, rules_version):
+    payload = complete_payload(rules_version)
     mutation(payload)
     with pytest.raises(ValidationError):
         FinalResult.model_validate(payload)
@@ -123,3 +125,20 @@ def test_protobuf_decimal_uint64_strings_are_accepted_but_not_float_values():
     result = FinalResult.model_validate(payload)
     assert result.clock.increment_ms == 0
     assert result.clock.initial_ms == 300000
+
+
+@pytest.mark.parametrize(
+    ("actual", "claimed"),
+    [("match-draft-v1", "match-draft-v2"), ("match-draft-v2", "match-draft-v1")],
+)
+def test_draft_order_must_match_declared_rules_version(actual, claimed):
+    payload = complete_payload(actual)
+    payload["rules_version"] = claimed
+    with pytest.raises(ValidationError, match="Invalid draft action index/order"):
+        FinalResult.model_validate(payload)
+
+
+def test_new_order_changes_result_fingerprint():
+    old = FinalResult.model_validate(complete_payload("match-draft-v1"))
+    new = FinalResult.model_validate(complete_payload("match-draft-v2"))
+    assert old.fingerprint() != new.fingerprint()

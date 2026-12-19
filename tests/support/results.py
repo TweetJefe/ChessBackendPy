@@ -1,7 +1,7 @@
 from copy import deepcopy
 from uuid import uuid4
 
-from cg_backend.matches.draft import CATALOG, DRAFT_ORDER, QUOTAS
+from cg_backend.matches.draft import CATALOG, DRAFT_ORDERS, QUOTAS
 from cg_backend.matches.result import FinalResult
 from tests.support.database import PLAYER_A, PLAYER_B
 
@@ -38,12 +38,13 @@ def valid_payload() -> dict:
     }
 
 
-def complete_payload() -> dict:
+def complete_payload(rules_version: str = "match-draft-v1") -> dict:
     payload = valid_payload()
+    payload["rules_version"] = rules_version
     used = set()
     picks = {"WHITE": [], "BLACK": []}
     actions = []
-    for index, (side, kind) in enumerate(DRAFT_ORDER):
+    for index, (side, kind) in enumerate(DRAFT_ORDERS[rules_version]):
         for hero, role in CATALOG.items():
             if hero in used:
                 continue

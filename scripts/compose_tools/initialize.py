@@ -20,7 +20,7 @@ def initialize(
     if not project.env_file.exists():
         project.env_file.write_text(
             f"COMPOSE_PROJECT_NAME=mobachess-local\nGAME_SERVER_SOURCE={source.as_posix()}\n"
-            f"HTTPS_PORT={port}\nMATCH_SECONDS=600\nBALANCE_VERSION=python-rules-local-v1\n",
+            f"HTTPS_PORT={port}\nMATCH_SECONDS=1200\nBALANCE_VERSION=python-rules-local-v1\n",
             encoding="utf-8",
         )
     if java_home is not None:
