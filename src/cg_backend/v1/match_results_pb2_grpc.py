@@ -34,7 +34,7 @@ class MatchResultsServiceStub:
         """Constructor.
 
         Args:
-            channel: A grpc.Channel.
+            channel: A grpc.Channel..
         """
         self.SubmitResult = channel.unary_unary(
                 '/cg_backend.v1.MatchResultsService/SubmitResult',
